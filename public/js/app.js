@@ -371,6 +371,21 @@ async function locationFetch(path,cacheKey){
  catch(e){if(cached)return cached;throw e;}
 }
 function stateSlug(v){return String(v||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')}
+// Open-Meteo matches a single place name, not a full address. Try the village, then the
+// district, and accept only results in the farmer's own state (village names repeat across India).
+async function findFarmPlace(f){
+ const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/&/g,'and').replace(/\b(district|county)\b/g,'').replace(/[^a-z0-9]/g,'');
+ const search=async(name,matches)=>{
+  if(!name)return null;
+  const res=await fetchWithTimeout("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(name)+"&count=20&language=en&format=json",{},6000);
+  if(!res.ok)throw new Error("Geocoding unavailable");
+  return ((await res.json()).results||[]).find(matches)||null;
+ };
+ const inState=r=>norm(r.country)===norm(f.country||'India')&&norm(r.admin1)===norm(f.state);
+ if(!f?.state)return null;
+ return await search(f.village,r=>inState(r)&&norm(r.name)===norm(f.village)&&norm(r.admin2)===norm(f.district))
+  ||await search(f.district,inState);
+}
 const api={
 async sendOtp(mobile){let otp=String(Math.floor(100000+Math.random()*900000));Store.set("otp",otp);Store.set("otpMobile",mobile);return {otp,success:true}},
 async verifyOtp(code){return code===Store.get("otp")},
@@ -379,10 +394,7 @@ async getProducts(category){return PRODUCTS.filter(p=>!category||p.category===ca
 async getWeather(location){
  const fallback={temp:29,humidity:67,rain:0,wind:12,days:[["Today","Partly cloudy"],["Tomorrow","Forecast unavailable"],["Day 3","Forecast unavailable"],["Day 4","Forecast unavailable"],["Day 5","Forecast unavailable"],["Day 6","Forecast unavailable"],["Day 7","Forecast unavailable"]],demo:true,source:"Sample fallback"};
  try{
-  const query=encodeURIComponent([farmer?.village,farmer?.district,farmer?.state,"India"].filter(Boolean).join(", "));
-  const geo=await fetchWithTimeout("https://geocoding-api.open-meteo.com/v1/search?name="+query+"&count=1&language=en&format=json",{},6000);
-  if(!geo.ok)throw new Error("Geocoding unavailable");
-  const place=(await geo.json()).results?.[0];if(!place)throw new Error("Farm location not found");
+  const place=await findFarmPlace(farmer);if(!place)throw new Error("Farm location not found");
   const url="https://api.open-meteo.com/v1/forecast?latitude="+place.latitude+"&longitude="+place.longitude+"&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FKolkata&forecast_days=7";
   const res=await fetchWithTimeout(url,{},6000);if(!res.ok)throw new Error("Weather service unavailable");const d=await res.json();
   return {temp:d.current.temperature_2m,humidity:d.current.relative_humidity_2m,rain:d.current.precipitation,wind:d.current.wind_speed_10m,
