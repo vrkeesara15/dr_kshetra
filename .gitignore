@@ -1,0 +1,6 @@
+.DS_Store
+.serena/
+.playwright-mcp/
+.env
+.env.*
+node_modules/
