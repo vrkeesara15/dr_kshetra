@@ -11,7 +11,7 @@ Multilingual farmer knowledge and agricultural support app (V2.1.5 AGRI) in Engl
 | `public/js/farmer-diary.js` | Farmer diary |
 | `public/js/startup-guard.js` | Shows a recovery message if startup fails |
 | `public/css/styles.css` | Styles |
-| `Caddyfile`, `Dockerfile`, `railway.json` | Hosting |
+| `Caddyfile`, `Dockerfile` | Hosting |
 
 The scripts are plain browser scripts sharing globals, so keep their order in `index.html`.
 
@@ -26,9 +26,9 @@ Open http://localhost:8080. Health check: `/health`.
 
 ## Deploy
 
-```sh
-railway up
-```
+Live at https://web-production-a265259f.up.railway.app
+
+Railway builds the `Dockerfile` and redeploys on every push to `main`. The `/health` check and region (Singapore) are set on the Railway service.
 
 ## Current limits
 
